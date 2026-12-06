@@ -547,51 +547,57 @@ function openSheetDialog() {
   document.getElementById('sheet-url').focus();
 }
 
-document.getElementById('sheet-dialog-close').addEventListener('click', () => {
-  document.getElementById('sheet-dialog').close();
-});
-
-document.getElementById('sheet-url').addEventListener('change', async () => {
-  const url = document.getElementById('sheet-url').value.trim();
-  if (!url) return;
-  const sel = document.getElementById('sheet-name-select');
-  sel.innerHTML = '<option>読み込み中...</option>';
-  try {
-    const names = await fetch(`/api/sheets/names?url=${encodeURIComponent(url)}`).then(r => r.json());
-    sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
-  } catch {
-    sel.innerHTML = '<option value="">シート名を手入力してください</option>';
-  }
-});
-
-document.getElementById('sheet-record-btn').addEventListener('click', async () => {
-  const url = document.getElementById('sheet-url').value.trim();
-  const sheetName = document.getElementById('sheet-name-input').value.trim() || document.getElementById('sheet-name-select').value;
-  if (!url || !sheetName) { alert('URLとシート名を入力してください'); return; }
-  if (!currentMsg) return;
-
-  try {
-    document.getElementById('sheet-record-btn').textContent = '記録中...';
-    const res = await fetch(`/api/messages/${currentMsg.id}/record-attendance`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spreadsheetUrl: url, sheetName }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
+// ダイアログ要素はscriptタグの後に配置されているため、DOMContentLoaded後に登録
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('sheet-dialog-close').addEventListener('click', () => {
     document.getElementById('sheet-dialog').close();
-    toast('✅ スプレッドシートに記録しました');
-    currentMsg = data.message;
-    renderDetail(currentMsg);
-  } catch (err) {
-    alert('記録に失敗しました: ' + err.message);
-  } finally {
-    document.getElementById('sheet-record-btn').textContent = '📊 記録する';
-  }
-});
+  });
+
+  document.getElementById('sheet-url').addEventListener('change', async () => {
+    const url = document.getElementById('sheet-url').value.trim();
+    if (!url) return;
+    const sel = document.getElementById('sheet-name-select');
+    sel.innerHTML = '<option>読み込み中...</option>';
+    try {
+      const names = await fetch(`/api/sheets/names?url=${encodeURIComponent(url)}`).then(r => r.json());
+      sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+    } catch {
+      sel.innerHTML = '<option value="">シート名を手入力してください</option>';
+    }
+  });
+
+  document.getElementById('sheet-record-btn').addEventListener('click', async () => {
+    const url = document.getElementById('sheet-url').value.trim();
+    const sheetName = document.getElementById('sheet-name-input').value.trim() || document.getElementById('sheet-name-select').value;
+    if (!url || !sheetName) { alert('URLとシート名を入力してください'); return; }
+    if (!selectedId) return;
+    const msg = messages.find(m => m.id === selectedId);
+    if (!msg) return;
+
+    try {
+      document.getElementById('sheet-record-btn').textContent = '記録中...';
+      const res = await fetch(`/api/messages/${msg.id}/record-attendance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ spreadsheetUrl: url, sheetName }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      document.getElementById('sheet-dialog').close();
+      toast('✅ スプレッドシートに記録しました');
+      const idx = messages.findIndex(m => m.id === selectedId);
+      if (idx !== -1) messages[idx] = data.message;
+      selectMessage(selectedId);
+    } catch (err) {
+      alert('記録に失敗しました: ' + err.message);
+    } finally {
+      document.getElementById('sheet-record-btn').textContent = '📊 記録する';
+    }
+  });
+}); // DOMContentLoaded end
 </script>
 
-<!-- スプレッドシート記録ダイアログ -->
+<!-- スプレッドシート記録ダイアログ（スクリプトより前に配置） -->
 <dialog id="sheet-dialog" style="border-radius:12px;padding:24px;width:min(480px,90vw);border:1px solid #e5e4dc;">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
     <strong style="font-size:15px;">📊 スプレッドシートに記録</strong>
