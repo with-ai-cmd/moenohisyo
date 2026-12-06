@@ -46,6 +46,16 @@ cp .env.example .env
 4. 承認済みリダイレクトURI に `http://localhost:3000/auth/google/callback` を追加
 5. クライアントID とクライアントシークレットを `.env` に設定
 
+#### ダッシュボードのログイン
+ダッシュボードはパスワードで保護されています。`.env` に設定してください（未設定だと開けません）。
+
+- `DASHBOARD_USER`：ユーザー名（省略時は `admin`）
+- `DASHBOARD_PASSWORD`：パスワード（長めで推測されにくいものにしてください）
+
+Railway などで公開する場合は、そちらの環境変数にも同じ2つを設定します。
+ブラウザで開くとログイン画面が出るので、ここで設定したユーザー名とパスワードを入力します。
+LINE の Webhook（`/webhook`）はログイン不要のままです（LINE の署名で確認しています）。
+
 ### 3. サーバーを起動
 
 ```bash
@@ -101,6 +111,7 @@ LINEと繋がなくてもAPIでテストできます:
 
 ```bash
 curl -X POST http://localhost:3000/api/debug/inject \
+  -u admin:あなたのパスワード \
   -H "Content-Type: application/json" \
   -d '{"text": "来月のセミナー、参加します！よろしくお願いします。"}'
 ```
@@ -117,6 +128,8 @@ line-secretary/
 │   ├── webhook.js     # LINE Webhookハンドラー
 │   ├── line-api.js    # LINE返信送信
 │   ├── calendar.js    # Google Calendar連携
+│   ├── sheets.js      # Googleスプレッドシートへの出欠記録
+│   ├── auth.js        # ダッシュボードのログイン保護
 │   └── db.js          # JSONファイルベースのデータ保存
 ├── public/
 │   └── index.html     # ダッシュボードUI

@@ -6,6 +6,7 @@ import { getMessages, getMessage, updateMessage, getStats } from './src/db.js';
 import { sendReply } from './src/line-api.js';
 import { createCalendarEvent, getAvailableSlots, getAuthUrl, saveToken } from './src/calendar.js';
 import { appendAttendance, getSheetNames } from './src/sheets.js';
+import { requireLogin } from './src/auth.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -14,10 +15,14 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
-app.use(express.static(join(__dirname, 'public')));
 
 // LINE Webhook（署名検証が必要なためjson()より先に登録）
+// LINEのサーバーから呼ばれるため、ログイン保護の対象外（LINEの署名で本物か確認している）
 app.post('/webhook', createLineMiddleware(), handleWebhook);
+
+// ここから下（画面・API・Google認証）はすべてログインが必要
+app.use(requireLogin);
+app.use(express.static(join(__dirname, 'public')));
 
 app.use(express.json());
 
@@ -134,7 +139,7 @@ app.post('/api/messages/:id/record-attendance', async (req, res) => {
   if (!spreadsheetUrl || !sheetName) return res.status(400).json({ error: 'spreadsheetUrl と sheetName は必須です' });
 
   const now = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
-  const status = msg.attendanceStatus === 'attending' ? '参加' : msg.attendanceStatus === 'not_attending' ? '不参加' : '未確定';
+  const status = msg.attendanceStatus === 'attending' ? '参加' : msg.attendanceStatus === 'absent' ? '不参加' : '未確定';
   const row = [now, msg.displayName || msg.userId, msg.text, status, msg.eventName || ''];
 
   try {
