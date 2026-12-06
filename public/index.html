@@ -215,25 +215,27 @@ function renderList() {
   list.innerHTML = filtered.map(m => {
     const isSelected = m.id === selectedId;
     const isReplied = m.status === 'replied';
+    const isNoReply = m.status === 'no_reply';
     const badge = badgeHtml(m);
     const time = formatTime(m.timestamp);
     const avatarHtml = m.pictureUrl
       ? `<img class="sender-avatar" src="${escHtml(m.pictureUrl)}" alt="">`
       : `<span class="sender-avatar-placeholder">👤</span>`;
-    const sourceLabel = m.sourceType === 'group' ? 'グループ' : m.sourceType === 'room' ? 'ルーム' : '';
+    const sourceLabel = m.sourceType === 'group' ? (m.groupName ? `グループ：${m.groupName}` : 'グループ') : m.sourceType === 'room' ? 'ルーム' : '';
     return `
-      <div class="message-item ${isSelected ? 'selected' : ''} ${isReplied ? 'replied' : ''}"
+      <div class="message-item ${isSelected ? 'selected' : ''} ${isReplied || isNoReply ? 'replied' : ''}"
            onclick="selectMessage('${m.id}')">
         <div class="msg-top">
           ${badge}
           ${m.priority === 'high' ? '<span class="msg-badge badge-high">急ぎ</span>' : ''}
           ${isReplied ? '<span class="msg-badge badge-replied">送信済み</span>' : ''}
+          ${isNoReply ? '<span class="msg-badge badge-replied">返信不要</span>' : ''}
           <span class="msg-time">${time}</span>
         </div>
         <div class="msg-sender">
           ${avatarHtml}
           <span class="sender-name">${escHtml(m.displayName || m.userId || '')}</span>
-          ${sourceLabel ? `<span class="source-badge">${sourceLabel}</span>` : ''}
+          ${sourceLabel ? `<span class="source-badge">${escHtml(sourceLabel)}</span>` : ''}
         </div>
         <div class="msg-summary">${escHtml(m.summary || m.text?.slice(0, 40) || '')}</div>
         <div class="msg-preview">${escHtml(m.text?.slice(0, 60) || '')}</div>
@@ -283,7 +285,7 @@ function buildDetail(m) {
   const avatarHtml = m.pictureUrl
     ? `<img class="sender-avatar" style="width:32px;height:32px" src="${escHtml(m.pictureUrl)}" alt="">`
     : `<span class="sender-avatar-placeholder" style="width:32px;height:32px;font-size:14px">👤</span>`;
-  const sourceLabel = m.sourceType === 'group' ? 'グループ' : m.sourceType === 'room' ? 'ルーム' : '個人';
+  const sourceLabel = m.sourceType === 'group' ? (m.groupName ? `グループ：${m.groupName}` : 'グループ') : m.sourceType === 'room' ? 'ルーム' : '個人';
 
   return `
     <div class="detail-header">
@@ -298,7 +300,7 @@ function buildDetail(m) {
       <div>
         <div style="font-size:14px;font-weight:500">${escHtml(m.displayName || m.userId || '不明')}</div>
         <div style="font-size:12px;color:var(--text3);display:flex;align-items:center;gap:6px">
-          ${sourceLabel}
+          ${escHtml(sourceLabel)}
           <span style="font-family:monospace;background:var(--bg);padding:1px 6px;border-radius:4px;border:1px solid var(--border);cursor:pointer"
                 onclick="copyUserId('${escHtml(m.userId || '')}')">
             ${escHtml(m.userId || '')}
