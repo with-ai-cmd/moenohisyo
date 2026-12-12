@@ -13,6 +13,7 @@ import { dirname, join } from 'path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
+const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD;
 
 app.use(cors());
 
@@ -25,6 +26,23 @@ app.use(requireLogin);
 app.use(express.static(join(__dirname, 'public')));
 
 app.use(express.json());
+
+// --- パスワード認証 ---
+app.post('/api/auth/login', (req, res) => {
+  if (!DASHBOARD_PASSWORD) return res.json({ ok: true });
+  const { password } = req.body;
+  if (password === DASHBOARD_PASSWORD) return res.json({ ok: true });
+  res.status(401).json({ error: 'パスワードが違います' });
+});
+
+function requireAuth(req, res, next) {
+  if (!DASHBOARD_PASSWORD) return next();
+  const token = req.headers['x-dashboard-token'];
+  if (token === DASHBOARD_PASSWORD) return next();
+  res.status(401).json({ error: '認証が必要です' });
+}
+
+app.use(express.static(join(__dirname, 'public')));
 
 // --- Google OAuth ---
 app.get('/auth/google', (req, res) => {
@@ -43,7 +61,7 @@ app.get('/auth/google/callback', async (req, res) => {
 });
 
 // --- メッセージ一覧 ---
-app.get('/api/messages', (req, res) => {
+app.get('/api/messages', requireAuth, (req, res) => {
   const { status, type, limit } = req.query;
   const messages = getMessages({ status, type, limit: Number(limit) || 50 });
   res.json(messages);

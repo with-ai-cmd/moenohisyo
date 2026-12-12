@@ -140,6 +140,24 @@
   </div>
 </header>
 
+<!-- ログイン画面 -->
+<div id="login-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;align-items:center;justify-content:center;">
+  <div style="background:var(--surface);border-radius:16px;padding:40px;width:min(360px,90vw);box-shadow:0 4px 24px rgba(0,0,0,0.1);text-align:center;">
+    <div style="font-size:32px;margin-bottom:12px;">🔐</div>
+    <div style="font-size:18px;font-weight:600;margin-bottom:8px;">LINE秘書ダッシュボード</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:24px;">パスワードを入力してください</div>
+    <input id="login-password" type="password" placeholder="パスワード"
+      style="width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:12px;"
+      onkeydown="if(event.key==='Enter')doLogin()">
+    <button onclick="doLogin()"
+      style="width:100%;padding:10px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">
+      ログイン
+    </button>
+    <div id="login-error" style="color:#e53935;font-size:13px;margin-top:10px;display:none;">パスワードが違います</div>
+  </div>
+</div>
+
+<div id="app" style="display:none">
 <div class="layout">
   <!-- 左：メッセージ一覧 -->
   <aside class="sidebar">
@@ -169,6 +187,7 @@
     <div class="detail" id="detail-panel" style="display:none"></div>
   </main>
 </div>
+</div> <!-- #app end -->
 
 <div class="toast" id="toast"></div>
 
@@ -177,17 +196,39 @@ let messages = [];
 let selectedId = null;
 let currentFilter = 'all';
 let searchQuery = '';
+let authToken = sessionStorage.getItem('dashboard_token') || '';
+
+// --- 認証 ---
+async function login(password) {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  authToken = password;
+  sessionStorage.setItem('dashboard_token', password);
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = '';
+  loadMessages();
+}
+
+function authHeaders() {
+  return authToken ? { 'x-dashboard-token': authToken } : {};
+}
 
 // --- データ取得 ---
 async function loadMessages() {
-  const res = await fetch('/api/messages?limit=100');
+  const res = await fetch('/api/messages?limit=100', { headers: authHeaders() });
+  if (res.status === 401) { showLoginScreen(); return; }
   messages = await res.json();
   renderList();
   loadStats();
 }
 
 async function loadStats() {
-  const res = await fetch('/api/stats');
+  const res = await fetch('/api/stats', { headers: authHeaders() });
   const stats = await res.json();
   document.getElementById('stat-pending').textContent = `未返信 ${stats.pending}件`;
   document.getElementById('stat-total').textContent = `全 ${stats.total}件`;
@@ -539,9 +580,31 @@ document.getElementById('search-input').addEventListener('input', e => {
   renderList();
 });
 
-// 30秒ごとに自動更新
-loadMessages();
-setInterval(loadMessages, 30000);
+// --- アプリ初期化 ---
+function showLoginScreen() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+
+async function doLogin() {
+  const pw = document.getElementById('login-password').value;
+  try {
+    await login(pw);
+    document.getElementById('login-error').style.display = 'none';
+  } catch {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+
+// 起動時：トークンがあればそのまま、なければログイン画面
+if (authToken) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = '';
+  loadMessages();
+  setInterval(loadMessages, 30000);
+} else {
+  showLoginScreen();
+}
 
 // --- スプレッドシート記録ダイアログ ---
 function openSheetDialog() {
